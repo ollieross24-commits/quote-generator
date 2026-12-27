@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quote Generator</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:640px;margin:auto;padding:16px;color:#14232b}
+input,select{font:inherit;padding:6px;border:1px solid #bcc;border-radius:6px;box-sizing:border-box}
+label{display:block;margin:8px 0}label input{width:100%}
+table{width:100%;border-collapse:collapse}td,th{padding:4px;text-align:left;border-bottom:1px solid #ddd}
+td input{width:100%}td.r{text-align:right;white-space:nowrap}
+button{font:inherit;padding:8px 14px;border:0;border-radius:6px;background:#0b6e8a;color:#fff;margin:8px 4px 0 0}
+#total{font-size:1.3em;font-weight:700;text-align:right;white-space:pre-line}
+@media print{button,.noprint{display:none}input{border:0}}
+</style>
+<h1>Quote Generator</h1>
+<label>Business name <input id="biz"></label>
+<label>Customer <input id="cust"></label>
+<label>Address <input id="addr"></label>
+<table><thead><tr><th>Service</th><th>Qty</th><th>Price each</th><th>Line</th><th class="noprint"></th></tr></thead><tbody id="rows"></tbody></table>
+<button id="add">Add line</button>
+<label>Discount % <input id="disc" type="number" min="0" max="100" value="0"></label>
+<label>Tax % <input id="tax" type="number" min="0" value="15"></label>
+<div id="total"></div>
+<button id="copy">Copy text</button><button onclick="print()">Print / PDF</button>
+<script>
+const $=id=>document.getElementById(id), num=v=>Math.max(0,parseFloat(v)||0), money=n=>'$'+n.toFixed(2);
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+let items=load('q-items',[{n:'Window (exterior)',q:0,p:8},{n:'Screen',q:0,p:3},{n:'House soft wash',q:0,p:300}]);
+function totals(){const sub=items.reduce((s,i)=>s+num(i.q)*num(i.p),0), d=sub*Math.min(100,num($('disc').value))/100, t=(sub-d)*num($('tax').value)/100;return{sub,d,t,total:sub-d+t}}
+function update(){items.forEach((i,x)=>$('line'+x).textContent=money(num(i.q)*num(i.p)));const t=totals();
+$('total').textContent=`Subtotal ${money(t.sub)}\nDiscount -${money(t.d)}\nTax ${money(t.t)}\nTotal ${money(t.total)}`;
+save('q-items',items);save('q-biz',$('biz').value);save('q-tax',$('tax').value)}
+function draw(){$('rows').textContent='';items.forEach((i,x)=>{const tr=document.createElement('tr');
+for(const k of['n','q','p']){const e=document.createElement('input');if(k!='n'){e.type='number';e.min=0}e.value=i[k];e.oninput=()=>{i[k]=e.value;update()};tr.insertCell().append(e)}
+const l=tr.insertCell();l.id='line'+x;l.className='r';const b=document.createElement('button');b.textContent='X';b.onclick=()=>{items.splice(x,1);draw()};const c=tr.insertCell();c.className='noprint';c.append(b);$('rows').append(tr)});update()}
+$('biz').value=load('q-biz','');$('tax').value=load('q-tax',15);
+for(const id of['biz','disc','tax'])$(id).oninput=update;
+$('add').onclick=()=>{items.push({n:'',q:1,p:0});draw()};
+$('copy').onclick=()=>{const t=totals();const text=[`Quote from ${$('biz').value}`,`For: ${$('cust').value}, ${$('addr').value}`,...items.filter(i=>num(i.q)).map(i=>`${i.n}: ${i.q} x ${money(num(i.p))} = ${money(num(i.q)*num(i.p))}`),`Discount: -${money(t.d)}`,`Tax: ${money(t.t)}`,`Total: ${money(t.total)}`].join('\n');
+navigator.clipboard.writeText(text).then(()=>alert('Copied'),()=>prompt('Copy:',text))};
+draw();
+</script>

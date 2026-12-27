@@ -1,0 +1,4 @@
+config.json
+sent.json
+.env
+__pycache__/
